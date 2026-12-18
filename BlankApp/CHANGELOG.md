@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.22] — 2026-12-18
+
+### Security
+- PayFast checkout amounts and invoice ownership are resolved server-side for single invoices, Pay-All batches and registration fees; client-supplied amounts are ignored.
+- PayFast ITN verification now checks payments against invoice totals (or the configured registration fee) instead of client-created payment rows.
+- Parents can no longer promote their own profile to admin, or create verified/tampered payment rows.
+
+### Fixed
+- Removed the stale certificate pin that blocked all app connections to Supabase after the certificate rotated.
+- Registration-fee PayFast payments are now recorded when PayFast confirms them.
+
 ### Added
 - Branded PDF invoice/receipt generation with Android share support.
 - Monthly invoice billing periods and a database uniqueness index to prevent duplicate generation.

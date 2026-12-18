@@ -208,6 +208,7 @@ serve(async (req: Request) => {
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
     const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       global: { headers: { Authorization: `Bearer ${jwt}` } },
     });
@@ -215,6 +216,15 @@ serve(async (req: Request) => {
     if (authError || !authData?.user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
     }
+    if (!SUPABASE_SERVICE_ROLE_KEY) {
+      return new Response(JSON.stringify({ error: "Server not configured" }), { status: 503 });
+    }
+    // Server-side reads use the service role so lookup does not depend on
+    // client RLS; ownership is checked explicitly below against authUser.id.
+    const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+      auth: { persistSession: false },
+    });
+    const authUser = authData.user;
 
     const merchantId = Deno.env.get("PAYFAST_MERCHANT_ID") ?? "";
     const merchantKey = Deno.env.get("PAYFAST_MERCHANT_KEY") ?? "";
@@ -231,34 +241,46 @@ serve(async (req: Request) => {
     }
 
     const invoiceId = String(body.invoiceId ?? "");
-    const requestedAmount = Number(body.amount ?? 0);
     const itemName = String(body.itemName ?? "Payment");
-    const parentEmail = String(body.parentEmail ?? "");
-    const parentId = String(body.parentId ?? "");
     // Pay-All: client may pass an array of invoice ids to settle in ONE checkout.
-    const batchInvoiceIds: string[] = Array.isArray(body.invoiceIds)
+    const rawBatchIds: string[] = Array.isArray(body.invoiceIds)
       ? body.invoiceIds.map((id: unknown) => String(id)).filter((id: string) => id.length > 0)
       : [];
+    const batchInvoiceIds = Array.from(new Set(rawBatchIds));
 
     const isBatch = batchInvoiceIds.length > 1;
+    const isRegistration = !isBatch && invoiceId.startsWith("registration_");
 
-    if (!isBatch && (!invoiceId || !Number.isFinite(requestedAmount) || requestedAmount <= 0)) {
-      return new Response(JSON.stringify({ error: "invoiceId and positive amount required" }), { status: 400 });
-    }
+    // The signed-in user is the only parent this checkout can belong to.
+    // Client-supplied amount, email and parentId are ignored.
+    const parentId = String(authUser.id);
+    const parentEmail = String(authUser.email ?? "");
 
-    // Resolve the amount and checkout reference server-side. For batches the
-    // invoices are fetched and verified (ownership + pending status) and the
-    // total computed here — the client never gets to choose the amount.
-    let amount = requestedAmount;
-    let mPaymentId = invoiceId;
+    let amount = 0;
+    let mPaymentId = "";
     let resolvedItemName = itemName;
+    let resolvedDescription = "";
 
-    if (isBatch) {
-      const { data: invoiceRows, error: invoiceError } = await supabase
+    if (isRegistration) {
+      const { data: feeRow, error: feeError } = await admin
+        .from("app_config")
+        .select("value")
+        .eq("key", "registration_fee")
+        .maybeSingle();
+      const fee = Number(feeRow?.value ?? 0);
+      if (feeError || !Number.isFinite(fee) || fee <= 0) {
+        return new Response(JSON.stringify({ error: "Registration fee not configured" }), { status: 503 });
+      }
+      amount = fee;
+      mPaymentId = `registration_${parentId}`;
+      resolvedItemName = "Registration Fee";
+      resolvedDescription = "Registration Fee";
+    } else if (isBatch) {
+      const { data: invoiceRows, error: invoiceError } = await admin
         .from("invoices")
         .select("id, amount, description, status, student_id, students!inner(parent_id)")
         .in("id", batchInvoiceIds)
-        .eq("status", "pending");
+        .in("status", ["pending", "overdue"]);
 
       if (invoiceError || !invoiceRows || invoiceRows.length !== batchInvoiceIds.length) {
         return new Response(
@@ -282,6 +304,36 @@ serve(async (req: Request) => {
       }
       mPaymentId = `batch_${crypto.randomUUID()}`;
       resolvedItemName = `A+ Study House — ${invoiceRows.length} invoices (batch payment)`;
+      resolvedDescription = `Batch of ${invoiceRows.length} invoices`;
+    } else {
+      if (!invoiceId) {
+        return new Response(JSON.stringify({ error: "invoiceId required" }), { status: 400 });
+      }
+      const { data: invoiceRow, error: invoiceError } = await admin
+        .from("invoices")
+        .select("id, amount, description, status, student_id, students!inner(parent_id)")
+        .eq("id", invoiceId)
+        .maybeSingle();
+
+      if (invoiceError || !invoiceRow) {
+        return new Response(JSON.stringify({ error: "Invoice not found" }), { status: 404 });
+      }
+      const row = invoiceRow as Record<string, unknown>;
+      const students = row.students as Record<string, unknown> | Record<string, unknown>[] | null;
+      const studentArr = Array.isArray(students) ? students : students ? [students] : [];
+      if (!studentArr.some((s) => String(s.parent_id ?? "") === parentId)) {
+        return new Response(JSON.stringify({ error: "Invoice does not belong to this parent" }), { status: 403 });
+      }
+      if (row.status !== "pending" && row.status !== "overdue") {
+        return new Response(JSON.stringify({ error: "Invoice is not payable" }), { status: 400 });
+      }
+      amount = Number(row.amount ?? 0);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return new Response(JSON.stringify({ error: "Invalid invoice amount" }), { status: 400 });
+      }
+      mPaymentId = String(row.id);
+      resolvedItemName = String(row.description ?? itemName) || itemName;
+      resolvedDescription = `Invoice #${row.id}`;
     }
 
     // Notify URL: this project's payfast-itn function
@@ -299,9 +351,7 @@ serve(async (req: Request) => {
       m_payment_id: mPaymentId,
       amount: amount.toFixed(2),
       item_name: resolvedItemName,
-      item_description: isBatch
-        ? `Batch of ${batchInvoiceIds.length} invoices`.slice(0, 100)
-        : `Invoice #${invoiceId}`.slice(0, 100),
+      item_description: resolvedDescription.slice(0, 100),
       custom_str1: parentId,
       custom_str2: mPaymentId,
     };
