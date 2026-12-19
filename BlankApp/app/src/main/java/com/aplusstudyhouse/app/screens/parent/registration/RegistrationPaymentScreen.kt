@@ -39,6 +39,7 @@ fun RegistrationPaymentScreen(
 ) {
     var selectedPaymentMethod by rememberSaveable { mutableStateOf<String?>(null) }
     var paymentCompleted by rememberSaveable { mutableStateOf(false) }
+    var feeSettled by remember { mutableStateOf<Boolean?>(null) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -55,6 +56,12 @@ fun RegistrationPaymentScreen(
                 SupabaseRepository.getAppConfig("cash_payment_phone")?.let { cashPhone = it }
             } catch (_: Exception) {
                 // use defaults
+            }
+            try {
+                val parentId = AuthRepository.getCurrentUser()?.id.orEmpty()
+                feeSettled = SupabaseRepository.hasVerifiedRegistrationPayment(parentId)
+            } catch (_: Exception) {
+                feeSettled = false
             }
         }
     }
@@ -97,6 +104,53 @@ fun RegistrationPaymentScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            if (feeSettled == null) {
+                Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Primary)
+                }
+            } else if (feeSettled == true) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = SuccessContainer),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(56.dp), tint = Success)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            "Registration fee already paid",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = OnBackground
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "You do not need to pay the registration fee again.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OnSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+                Button(
+                    onClick = {
+                        paymentCompleted = true
+                        onPaymentComplete()
+                        onContinue()
+                    },
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Primary, contentColor = OnPrimary)
+                ) {
+                    Text("Continue", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null)
+                }
+            } else {
             // Payment Amount Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -474,6 +528,7 @@ fun RegistrationPaymentScreen(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
+            }
         }
     }
 }

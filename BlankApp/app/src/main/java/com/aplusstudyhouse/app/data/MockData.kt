@@ -23,7 +23,12 @@ data class MockUser(
     val surname: String = "",
     val idNumber: String = "",
     val employer: String = "",
-    val workPhone: String = ""
+    val workPhone: String = "",
+    /** "active" or "waiting" (waiting for payment confirmation). */
+    val accountStatus: String = "active",
+    /** "cash", "already_paid", or null (card payment pending). */
+    val waitingReason: String? = null,
+    val waitingChildName: String = ""
 )
 
 enum class UserRole {

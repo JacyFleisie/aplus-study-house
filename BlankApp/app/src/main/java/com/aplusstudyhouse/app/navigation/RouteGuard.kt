@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aplusstudyhouse.app.data.AuthRepository
 import com.aplusstudyhouse.app.data.UserRole
+import com.aplusstudyhouse.app.screens.auth.WaitingForApprovalScreen
 import com.aplusstudyhouse.app.ui.theme.*
 import kotlinx.coroutines.delay
 
@@ -156,7 +157,21 @@ fun RequireParent(
             }
         }
         is AuthState.Authenticated -> {
-            if (authState.user.role == UserRole.PARENT) {
+            if (authState.user.role == UserRole.PARENT && authState.user.accountStatus == "waiting") {
+                WaitingForApprovalScreen(
+                    onApproved = {
+                        navController.navigate(Screen.ParentDashboard.route) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    },
+                    onLogout = {
+                        AuthRepository.signOut()
+                        navController.navigate(Screen.Login.route) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    }
+                )
+            } else if (authState.user.role == UserRole.PARENT) {
                 content()
             } else {
                 // User is authenticated but not a parent — show access denied

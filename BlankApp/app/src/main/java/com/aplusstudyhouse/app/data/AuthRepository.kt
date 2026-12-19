@@ -3,6 +3,7 @@ package com.aplusstudyhouse.app.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -117,54 +118,9 @@ object AuthRepository {
                 )
 
             if (profileResult == null || profileResult == "[]") {
-                // Auto-create profile if it doesn't exist
-                val userEmail = response.optJSONObject("user")?.optString("email", email) ?: email
-                val userMetadata = response.optJSONObject("user")?.optString("user_metadata", "{}")
-                val fullName =
-                    try {
-                        JSONObject(userMetadata).optString("full_name", userEmail.substringBefore("@"))
-                    } catch (e: Exception) {
-                        userEmail.substringBefore("@")
-                    }
-
-                val createProfile =
-                    JSONObject().apply {
-                        put("id", userId)
-                        put("email", userEmail)
-                        put("full_name", fullName)
-                        put("role", "parent")
-                    }
-                SupabaseConfig.supabasePost("profiles", createProfile.toString(), accessToken)
-
-                // Re-fetch the profile
-                val retryResult =
-                    SupabaseConfig.supabaseGet(
-                        table = "profiles",
-                        query = "id=eq.$userId&select=*",
-                        authToken = accessToken
-                    )
-                if (retryResult == null || retryResult == "[]") {
-                    return AuthResult(false, "Profile not found. Please contact the office.")
-                }
-                val profilesArray = org.json.JSONArray(retryResult)
-                val profile = profilesArray.getJSONObject(0)
-                val role = profile.optString("role", "parent")
-                val user =
-                    MockUser(
-                        id = profile.optString("id"),
-                        fullName = profile.optString("full_name"),
-                        email = profile.optString("email"),
-                        phone = profile.optString("phone", ""),
-                        password = "",
-                        role = if (role == "admin") UserRole.ADMIN else UserRole.PARENT,
-                        createdAt = profile.optString("created_at", ""),
-                        surname = profile.optString("surname", ""),
-                        idNumber = profile.optString("id_number", ""),
-                        employer = profile.optString("employer", ""),
-                        workPhone = profile.optString("work_phone", "")
-                    )
-                currentUser = user
-                return AuthResult(true, "Login successful", user, accessToken)
+                // Profiles are created by the handle_new_user trigger as waiting.
+                // Never auto-create an active profile from the client.
+                return AuthResult(false, "Profile not found. Please contact the office.")
             }
 
             val profilesArray = org.json.JSONArray(profileResult)
@@ -172,23 +128,7 @@ object AuthRepository {
                 return AuthResult(false, "Profile not found. Please contact the office.")
             }
 
-            val profile = profilesArray.getJSONObject(0)
-            val role = profile.optString("role", "parent")
-
-            val user =
-                MockUser(
-                    id = profile.optString("id"),
-                    fullName = profile.optString("full_name"),
-                    email = profile.optString("email"),
-                    phone = profile.optString("phone", ""),
-                    password = "",
-                    role = if (role == "admin") UserRole.ADMIN else UserRole.PARENT,
-                    createdAt = profile.optString("created_at", ""),
-                    surname = profile.optString("surname", ""),
-                    idNumber = profile.optString("id_number", ""),
-                    employer = profile.optString("employer", ""),
-                    workPhone = profile.optString("work_phone", "")
-                )
+            val user = parseProfile(profilesArray.getJSONObject(0))
 
             currentUser = user
             AuthResult(true, "Login successful", user, accessToken)
@@ -220,11 +160,13 @@ object AuthRepository {
         fullName: String,
         email: String,
         phone: String,
-        password: String
+        password: String,
+        signupPath: String = "card",
+        childName: String = ""
     ): AuthResult =
         withContext(Dispatchers.IO) {
             if (isUsingBackend()) {
-                createAccountWithSupabase(fullName, email, phone, password)
+                createAccountWithSupabase(fullName, email, phone, password, signupPath, childName)
             } else {
                 if (com.aplusstudyhouse.app.BuildConfig.DEBUG) {
                     createAccountWithMock(fullName, email, phone, password)
@@ -238,7 +180,9 @@ object AuthRepository {
         fullName: String,
         email: String,
         phone: String,
-        password: String
+        password: String,
+        signupPath: String,
+        childName: String
     ): AuthResult {
         return try {
             val body =
@@ -251,6 +195,8 @@ object AuthRepository {
                             put("full_name", fullName)
                             put("phone", phone)
                             put("role", "parent")
+                            put("signup_path", signupPath)
+                            put("child_name", childName)
                         }
                     )
                 }
@@ -388,8 +334,18 @@ object AuthRepository {
                 return@withContext try {
                     val refreshed = refreshAccessToken(refreshToken)
                     if (refreshed) {
+                        // Always reload the profile so account_status (waiting/active)
+                        // is fresh instead of the cached default.
                         currentUser = cachedUser
-                        true
+                        val fresh = refreshCurrentProfile()
+                        if (fresh != null) {
+                            currentUser = fresh
+                            true
+                        } else {
+                            currentUser = null
+                            SessionStore.clear(context)
+                            false
+                        }
                     } else {
                         // Refresh failed — clear stale session
                         SessionStore.clear(context)
@@ -446,6 +402,48 @@ object AuthRepository {
     fun updateCurrentUser(updated: MockUser) {
         currentUser = updated
     }
+
+    private fun parseProfile(profile: JSONObject): MockUser {
+        val role = profile.optString("role", "parent")
+        return MockUser(
+            id = profile.optString("id"),
+            fullName = profile.optString("full_name"),
+            email = profile.optString("email"),
+            phone = profile.optString("phone", ""),
+            password = "",
+            role = if (role == "admin") UserRole.ADMIN else UserRole.PARENT,
+            createdAt = profile.optString("created_at", ""),
+            surname = profile.optString("surname", ""),
+            idNumber = profile.optString("id_number", ""),
+            employer = profile.optString("employer", ""),
+            workPhone = profile.optString("work_phone", ""),
+            accountStatus = profile.optString("account_status", "active"),
+            waitingReason = profile.optString("waiting_reason", "").ifBlank { null },
+            waitingChildName = profile.optString("waiting_child_name", "")
+        )
+    }
+
+    /** Re-reads the signed-in user's profile (used by the waiting screen poll). */
+    suspend fun refreshCurrentProfile(): MockUser? =
+        withContext(Dispatchers.IO) {
+            val existing = currentUser ?: return@withContext null
+            val token = currentAuthToken ?: return@withContext null
+            try {
+                val profileResult =
+                    SupabaseConfig.supabaseGet(
+                        table = "profiles",
+                        query = "id=eq.${existing.id}&select=*",
+                        authToken = token
+                    ) ?: return@withContext null
+                val profilesArray = JSONArray(profileResult)
+                if (profilesArray.length() == 0) return@withContext null
+                val user = parseProfile(profilesArray.getJSONObject(0))
+                currentUser = user
+                user
+            } catch (e: Exception) {
+                null
+            }
+        }
 
     fun getCurrentUser(): MockUser? = currentUser
 

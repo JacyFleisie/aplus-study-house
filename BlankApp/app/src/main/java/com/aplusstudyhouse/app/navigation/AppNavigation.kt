@@ -85,7 +85,13 @@ fun AppNavigation(
                         val user = AuthRepository.getCurrentUser()
                         when (user?.role) {
                             com.aplusstudyhouse.app.data.UserRole.PARENT -> {
-                                navController.navigate(Screen.ParentDashboard.route) {
+                                val target =
+                                    if (user.accountStatus == "waiting") {
+                                        Screen.Waiting.route
+                                    } else {
+                                        Screen.ParentDashboard.route
+                                    }
+                                navController.navigate(target) {
                                     popUpTo(Screen.Splash.route) { inclusive = true }
                                 }
                             }
@@ -115,7 +121,8 @@ fun AppNavigation(
                 onLoginClick = { _, _, role ->
                     when (role) {
                         UserRole.PARENT -> {
-                            navController.navigate(Screen.ParentDashboard.route) {
+                            val waiting = AuthRepository.getCurrentUser()?.accountStatus == "waiting"
+                            navController.navigate(if (waiting) Screen.Waiting.route else Screen.ParentDashboard.route) {
                                 popUpTo(Screen.Login.route) { inclusive = true }
                             }
                         }
@@ -136,12 +143,29 @@ fun AppNavigation(
             CreateAccountScreen(
                 onBackClick = { navController.popBackStack() },
                 onCreateAccountClick = { _, _, _, _ ->
-                    // After signup, go to registration flow
-                    navController.navigate(Screen.RegistrationStart.route) {
+                    // New accounts wait for the school or PayFast to confirm payment.
+                    navController.navigate(Screen.Waiting.route) {
                         popUpTo(Screen.Login.route) { inclusive = true }
                     }
                 },
                 onLoginClick = { navController.popBackStack() }
+            )
+        }
+
+        // Waiting for payment confirmation
+        composable(Screen.Waiting.route) {
+            WaitingForApprovalScreen(
+                onApproved = {
+                    navController.navigate(Screen.ParentDashboard.route) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
+                onLogout = {
+                    AuthRepository.signOut(ctx)
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
             )
         }
 

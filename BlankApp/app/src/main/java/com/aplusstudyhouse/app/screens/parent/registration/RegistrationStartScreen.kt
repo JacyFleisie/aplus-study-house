@@ -9,12 +9,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.aplusstudyhouse.app.data.AuthRepository
+import com.aplusstudyhouse.app.data.SupabaseRepository
 import com.aplusstudyhouse.app.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,6 +29,13 @@ fun RegistrationStartScreen(
     onResumeDraft: (() -> Unit)? = null,
     hasSavedDraft: () -> Boolean = { false }
 ) {
+    var feeSettled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        feeSettled =
+            SupabaseRepository.hasVerifiedRegistrationPayment(
+                AuthRepository.getCurrentUser()?.id.orEmpty()
+            )
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -159,7 +168,13 @@ fun RegistrationStartScreen(
                 Icons.Filled.Draw,
                 Warning
             )
-            RegistrationStepItem(8, "Payment", "R500 registration fee (PayFast or cash)", Icons.Filled.Payment, Primary)
+            RegistrationStepItem(
+                8,
+                "Payment",
+                if (feeSettled) "Registration fee already paid" else "R500 registration fee (PayFast or cash)",
+                Icons.Filled.Payment,
+                Primary
+            )
             RegistrationStepItem(9, "Submit", "Review and submit your application", Icons.Filled.Send, Secondary)
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -192,7 +207,7 @@ fun RegistrationStartScreen(
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    InfoBullet("Registration fee: R500 (non-refundable)")
+                    InfoBullet(if (feeSettled) "Registration fee: already paid" else "Registration fee: R500 (non-refundable)")
                     InfoBullet("Grade range: Grade 1 – Grade 7 only")
                     InfoBullet("Processing time: 3–5 business days")
                     InfoBullet("You'll be notified once your application is reviewed")

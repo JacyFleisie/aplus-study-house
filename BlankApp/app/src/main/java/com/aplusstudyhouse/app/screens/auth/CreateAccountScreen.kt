@@ -1,5 +1,8 @@
 package com.aplusstudyhouse.app.screens.auth
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -31,6 +35,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aplusstudyhouse.app.data.AuthRepository
+import com.aplusstudyhouse.app.data.PayFastRepository
 import com.aplusstudyhouse.app.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -48,8 +53,11 @@ fun CreateAccountScreen(
     var confirmPassword by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
+    var childName by rememberSaveable { mutableStateOf("") }
     var agreeToTerms by rememberSaveable { mutableStateOf(false) }
     var isLoading by rememberSaveable { mutableStateOf(false) }
+    var showPaymentChoice by rememberSaveable { mutableStateOf(false) }
+    val ctx = LocalContext.current
 
     // Validation states
     var fullNameError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -181,6 +189,59 @@ fun CreateAccountScreen(
         val confirmValid = validateConfirmPassword()
         val termsValid = validateTerms()
         return nameValid && emailValid && phoneValid && passwordValid && confirmValid && termsValid
+    }
+
+    // The three signup paths. To remove one path later, hide its button below
+    // (showCardSignup / showCashSignup / showAlreadyPaidSignup) — nothing else
+    // depends on it and existing accounts stay unchanged.
+    fun submitSignup(path: String) {
+        if (isLoading) return
+        isLoading = true
+        serverError = null
+        coroutineScope.launch {
+            val result =
+                AuthRepository.createAccount(
+                    fullName.trim(),
+                    email.trim(),
+                    phone.trim(),
+                    password,
+                    signupPath = path,
+                    childName = childName.trim()
+                )
+            if (!result.success) {
+                serverError = result.message
+                isLoading = false
+                return@launch
+            }
+            val loginResult = AuthRepository.signIn(email.trim(), password)
+            if (path == "card" && loginResult.success) {
+                val uid = AuthRepository.getCurrentUser()?.id.orEmpty()
+                val payFastData =
+                    PayFastRepository.buildPaymentData(
+                        invoiceId = "registration_$uid",
+                        amount = 500.0,
+                        itemName = "Registration Fee",
+                        parentEmail = email.trim(),
+                        parentId = uid
+                    )
+                if (payFastData != null) {
+                    val (_, url) = payFastData
+                    try {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    } catch (_: Exception) {
+                        Toast.makeText(ctx, "Could not open PayFast. Your account is waiting.", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    Toast.makeText(
+                        ctx,
+                        "Could not start PayFast. Your account is waiting for the school to confirm your payment.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            isLoading = false
+            onCreateAccountClick(fullName.trim(), email.trim(), phone.trim(), password)
+        }
     }
 
     // Password strength indicator
@@ -471,6 +532,45 @@ fun CreateAccountScreen(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
+                        // Child Name Field (optional)
+                        OutlinedTextField(
+                            value = childName,
+                            onValueChange = {
+                                childName = it
+                                serverError = null
+                            },
+                            label = { Text("Child's Full Name (optional)") },
+                            placeholder = { Text("e.g., Emma Smith") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.ChildCare,
+                                    contentDescription = "Child Name",
+                                    tint = OnSurfaceVariant
+                                )
+                            },
+                            singleLine = true,
+                            keyboardOptions =
+                                KeyboardOptions(
+                                    keyboardType = KeyboardType.Text,
+                                    imeAction = ImeAction.Next
+                                ),
+                            keyboardActions =
+                                KeyboardActions(
+                                    onNext = { passwordFocusRequester.requestFocus() }
+                                ),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors =
+                                OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Primary,
+                                    unfocusedBorderColor = Outline,
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent
+                                )
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
                         // Password Field
                         OutlinedTextField(
                             value = password,
@@ -654,40 +754,8 @@ fun CreateAccountScreen(
                                 KeyboardActions(
                                     onDone = {
                                         focusManager.clearFocus()
-                                        if (validateAll()) {
-                                            isLoading = true
-                                            coroutineScope.launch {
-                                                val result =
-                                                    AuthRepository.createAccount(
-                                                        fullName.trim(),
-                                                        email.trim(),
-                                                        phone.trim(),
-                                                        password
-                                                    )
-                                                if (result.success) {
-                                                    // Auto-login the new user
-                                                    val loginResult = AuthRepository.signIn(email.trim(), password)
-                                                    if (loginResult.success) {
-                                                        onCreateAccountClick(
-                                                            fullName.trim(),
-                                                            email.trim(),
-                                                            phone.trim(),
-                                                            password
-                                                        )
-                                                    } else {
-                                                        // Account created but login failed, go to login screen
-                                                        onCreateAccountClick(
-                                                            fullName.trim(),
-                                                            email.trim(),
-                                                            phone.trim(),
-                                                            password
-                                                        )
-                                                    }
-                                                } else {
-                                                    serverError = result.message
-                                                    isLoading = false
-                                                }
-                                            }
+                                        if (!showPaymentChoice && validateAll()) {
+                                            showPaymentChoice = true
                                         }
                                     }
                                 ),
@@ -762,64 +830,27 @@ fun CreateAccountScreen(
 
                         Spacer(modifier = Modifier.height(24.dp))
 
-                        // Create Account Button
-                        Button(
-                            onClick = {
-                                focusManager.clearFocus()
-                                if (validateAll()) {
-                                    isLoading = true
-                                    coroutineScope.launch {
-                                        val result =
-                                            AuthRepository.createAccount(
-                                                fullName.trim(),
-                                                email.trim(),
-                                                phone.trim(),
-                                                password
-                                            )
-                                        if (result.success) {
-                                            // Auto-login the new user
-                                            val loginResult = AuthRepository.signIn(email.trim(), password)
-                                            if (loginResult.success) {
-                                                onCreateAccountClick(
-                                                    fullName.trim(),
-                                                    email.trim(),
-                                                    phone.trim(),
-                                                    password
-                                                )
-                                            } else {
-                                                onCreateAccountClick(
-                                                    fullName.trim(),
-                                                    email.trim(),
-                                                    phone.trim(),
-                                                    password
-                                                )
-                                            }
-                                        } else {
-                                            serverError = result.message
-                                            isLoading = false
-                                        }
+                        // Step 1: details -> continue. Step 2: three signup paths.
+                        if (!showPaymentChoice) {
+                            Button(
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    if (validateAll()) {
+                                        showPaymentChoice = true
                                     }
-                                }
-                            },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(52.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors =
-                                ButtonDefaults.buttonColors(
-                                    containerColor = Primary,
-                                    contentColor = OnPrimary
-                                ),
-                            enabled = !isLoading
-                        ) {
-                            if (isLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp),
-                                    color = OnPrimary,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
+                                },
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors =
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = Primary,
+                                        contentColor = OnPrimary
+                                    ),
+                                enabled = !isLoading
+                            ) {
                                 Icon(
                                     Icons.Filled.PersonAdd,
                                     contentDescription = null,
@@ -827,11 +858,95 @@ fun CreateAccountScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Create Account",
+                                    text = "Continue",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
+                        } else {
+                            Text(
+                                text = "Choose how you will pay the R500 registration fee",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = OnBackground,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Button(
+                                onClick = { submitSignup("card") },
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors =
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = Primary,
+                                        contentColor = OnPrimary
+                                    ),
+                                enabled = !isLoading
+                            ) {
+                                if (isLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(22.dp),
+                                        color = OnPrimary,
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(Icons.Filled.CreditCard, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Pay by card", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Button(
+                                onClick = { submitSignup("cash") },
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors =
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = Secondary,
+                                        contentColor = OnSecondary
+                                    ),
+                                enabled = !isLoading
+                            ) {
+                                Icon(Icons.Filled.Payments, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Pay cash", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Button(
+                                onClick = { submitSignup("already_paid") },
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors =
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = Success,
+                                        contentColor = OnPrimary
+                                    ),
+                                enabled = !isLoading
+                            ) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Already paid", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Cash and already-paid accounts become active when the school confirms your payment. Card payments activate automatically when PayFast confirms.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnSurfaceVariant
+                            )
                         }
                     }
                 }

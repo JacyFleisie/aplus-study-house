@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aplusstudyhouse.app.data.AuthRepository
+import com.aplusstudyhouse.app.data.SupabaseRepository
 import com.aplusstudyhouse.app.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -32,6 +33,13 @@ fun RegistrationSubmitScreen(
 ) {
     var submitted by rememberSaveable { mutableStateOf(false) }
     var agreedToTerms by rememberSaveable { mutableStateOf(false) }
+    var feeSettled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        feeSettled =
+            SupabaseRepository.hasVerifiedRegistrationPayment(
+                AuthRepository.getCurrentUser()?.id.orEmpty()
+            )
+    }
 
     Scaffold(
         topBar = {
@@ -107,7 +115,7 @@ fun RegistrationSubmitScreen(
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = OutlineVariant)
                         SummaryItem("Consent & Signature", "✓ Completed", Success)
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = OutlineVariant)
-                        SummaryItem("Registration Fee", "R500 — PayFast or cash", Success)
+                        SummaryItem("Registration Fee", if (feeSettled) "✓ Already paid" else "R500 — PayFast or cash", Success)
                     }
                 }
 

@@ -17,6 +17,8 @@ sealed class Screen(val route: String) {
 
     data object ForgotPassword : Screen("forgot_password")
 
+    data object Waiting : Screen("waiting")
+
     // ============================================
     // PARENT ROUTES (Require parent role)
     // ============================================

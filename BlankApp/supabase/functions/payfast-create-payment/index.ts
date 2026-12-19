@@ -262,6 +262,39 @@ serve(async (req: Request) => {
     let resolvedDescription = "";
 
     if (isRegistration) {
+      // Signup paths that must never start a card payment: cash and already-paid
+      // accounts still need owner approval. A verified registration payment also
+      // blocks starting a second R500 checkout for the same parent.
+      const { data: profileRow, error: profileError } = await admin
+        .from("profiles")
+        .select("account_status, waiting_reason")
+        .eq("id", parentId)
+        .maybeSingle();
+      if (profileError || !profileRow) {
+        return new Response(JSON.stringify({ error: "Profile not found" }), { status: 404 });
+      }
+      if (profileRow.account_status === "waiting" && profileRow.waiting_reason !== null) {
+        return new Response(
+          JSON.stringify({ error: "This signup path does not allow card payment" }),
+          { status: 409 }
+        );
+      }
+      const { data: paidRow, error: paidError } = await admin
+        .from("payments")
+        .select("id")
+        .eq("parent_id", parentId)
+        .is("invoice_id", null)
+        .eq("status", "verified")
+        .limit(1);
+      if (paidError) {
+        return new Response(JSON.stringify({ error: "Could not check payment status" }), { status: 503 });
+      }
+      if (paidRow && paidRow.length > 0) {
+        return new Response(
+          JSON.stringify({ error: "Registration fee already paid" }),
+          { status: 409 }
+        );
+      }
       const { data: feeRow, error: feeError } = await admin
         .from("app_config")
         .select("value")

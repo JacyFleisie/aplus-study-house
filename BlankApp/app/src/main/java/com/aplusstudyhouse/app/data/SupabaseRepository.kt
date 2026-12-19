@@ -407,6 +407,93 @@ object SupabaseRepository {
             }
         }
 
+    /** True when a verified registration payment (no invoice) exists for this parent. */
+    suspend fun hasVerifiedRegistrationPayment(parentId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            if (parentId.isBlank() || !isUsingBackend()) return@withContext false
+            try {
+                val result =
+                    SupabaseConfig.supabaseGet(
+                        table = "payments",
+                        query = "parent_id=eq.$parentId&invoice_id=is.null&status=eq.verified&select=id&limit=1",
+                        authToken = authToken()
+                    ) ?: return@withContext false
+                JSONArray(result).length() > 0
+            } catch (e: Exception) {
+                recordError("hasVerifiedRegistrationPayment", e)
+                false
+            }
+        }
+
+    /** Admin only: waiting parent signups for the owner's "Waiting parents" list. */
+    suspend fun getWaitingParents(): List<MockUser> =
+        withContext(Dispatchers.IO) {
+            if (!isUsingBackend()) return@withContext emptyList()
+            try {
+                val result =
+                    SupabaseConfig.supabaseGet(
+                        table = "profiles",
+                        query = "account_status=eq.waiting&select=*&order=created_at.desc",
+                        authToken = authToken()
+                    ) ?: return@withContext emptyList()
+                val arr = JSONArray(result)
+                val parents = mutableListOf<MockUser>()
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    parents.add(
+                        MockUser(
+                            id = obj.optString("id"),
+                            fullName = obj.optString("full_name"),
+                            email = obj.optString("email"),
+                            phone = obj.optString("phone", ""),
+                            password = "",
+                            role = UserRole.PARENT,
+                            createdAt = obj.optString("created_at", ""),
+                            accountStatus = obj.optString("account_status", "waiting"),
+                            waitingReason = obj.optString("waiting_reason", "").ifBlank { null },
+                            waitingChildName = obj.optString("waiting_child_name", "")
+                        )
+                    )
+                }
+                parents
+            } catch (e: Exception) {
+                recordError("getWaitingParents", e)
+                emptyList()
+            }
+        }
+
+    /** Admin only: approve a waiting parent and record the confirmed R500. */
+    suspend fun approveWaitingParent(parentId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            if (!isUsingBackend()) return@withContext false
+            val raw =
+                supabaseRpc(
+                    "admin_approve_waiting_parent",
+                    JSONObject().apply { put("p_parent_id", parentId) }
+                ) ?: return@withContext false
+            try {
+                JSONObject(raw).optString("status") == "approved"
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+    /** Admin only: delete a waiting parent account. */
+    suspend fun removeWaitingParent(parentId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            if (!isUsingBackend()) return@withContext false
+            val raw =
+                supabaseRpc(
+                    "admin_remove_waiting_parent",
+                    JSONObject().apply { put("p_parent_id", parentId) }
+                ) ?: return@withContext false
+            try {
+                JSONObject(raw).optString("status") == "removed"
+            } catch (e: Exception) {
+                false
+            }
+        }
+
     suspend fun getStudentInvoices(studentId: String): List<MockInvoice> =
         withContext(Dispatchers.IO) {
             if (!isUsingBackend()) return@withContext mockInvoices.filter { it.studentId == studentId }
@@ -1898,35 +1985,41 @@ object SupabaseRepository {
                 if (studentId.isNotBlank()) {
                     attachApplicationPhoto(appObj.optString("student_photo_path"), parentId, studentId)
                     val fees = getFeeConfig()
-                    // Generate registration fee invoice (configurable via app_config)
-                    // due_date is a real date column, so compute the ISO date client-side
-                    // instead of sending SQL expressions
+                    // Do not bill the R500 again when a verified registration
+                    // payment already exists (card, cash approved, or already paid).
                     val dueIn30Days = java.time.LocalDate.now().plusDays(30).toString()
-                    val registrationInvoice =
-                        JSONObject().apply {
-                            put("student_id", studentId)
-                            put("amount", fees.registrationFee)
-                            put("description", "Registration Fee")
-                            put("reference", buildInvoiceReference(
-                                appObj.optString("child_first_name", "").takeIf { it.isNotBlank() }
-                                    ?: InputSanitizer.sanitizeText(appObj.optString("student_first_name", "")),
-                                appObj.optString("child_last_name", "").takeIf { it.isNotBlank() }
-                                    ?: InputSanitizer.sanitizeText(appObj.optString("student_last_name", ""))
-                            ))
-                            put("status", "pending")
-                            put("category", "registration")
-                            put("due_date", dueIn30Days)
-                        }
-                    val regResult =
-                        SupabaseConfig.supabasePost(
-                            table = "invoices",
-                            body = registrationInvoice.toString(),
-                            authToken = authToken()
+                    if (hasVerifiedRegistrationPayment(parentId)) {
+                        AuditLogger.log(
+                            "createStudentFromApplication_invoice",
+                            "studentId=$studentId type=registration skipped=already_paid"
                         )
-                    AuditLogger.log(
-                        "createStudentFromApplication_invoice",
-                        "studentId=$studentId type=registration result=${regResult != null}"
-                    )
+                    } else {
+                        val registrationInvoice =
+                            JSONObject().apply {
+                                put("student_id", studentId)
+                                put("amount", fees.registrationFee)
+                                put("description", "Registration Fee")
+                                put("reference", buildInvoiceReference(
+                                    appObj.optString("child_first_name", "").takeIf { it.isNotBlank() }
+                                        ?: InputSanitizer.sanitizeText(appObj.optString("student_first_name", "")),
+                                    appObj.optString("child_last_name", "").takeIf { it.isNotBlank() }
+                                        ?: InputSanitizer.sanitizeText(appObj.optString("student_last_name", ""))
+                                ))
+                                put("status", "pending")
+                                put("category", "registration")
+                                put("due_date", dueIn30Days)
+                            }
+                        val regResult =
+                            SupabaseConfig.supabasePost(
+                                table = "invoices",
+                                body = registrationInvoice.toString(),
+                                authToken = authToken()
+                            )
+                        AuditLogger.log(
+                            "createStudentFromApplication_invoice",
+                            "studentId=$studentId type=registration result=${regResult != null}"
+                        )
+                    }
 
                     // Auto-generate Project Fee (configurable via app_config) for Grade 6 students in Q3
                     val currentMonth = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1

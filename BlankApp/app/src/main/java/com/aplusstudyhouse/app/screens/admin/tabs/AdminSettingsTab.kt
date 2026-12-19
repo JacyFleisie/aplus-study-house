@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.aplusstudyhouse.app.screens.admin.WaitingParentsScreen
 import com.aplusstudyhouse.app.screens.admin.components.SettingsItem
 import com.aplusstudyhouse.app.screens.parent.NotificationPreferencesScreen
 import com.aplusstudyhouse.app.screens.settings.AdminProfileScreen
@@ -43,8 +44,13 @@ fun AdminSettingsTab(
     var showProfile by remember { mutableStateOf(false) }
     var showPasswordReset by remember { mutableStateOf(false) }
     var showSecurityInfo by remember { mutableStateOf(false) }
+    var showWaitingParents by remember { mutableStateOf(false) }
 
     // Full-screen sub-pages (no popups)
+    if (showWaitingParents) {
+        WaitingParentsScreen(onBack = { showWaitingParents = false })
+        return
+    }
     if (showNotifications) {
         NotificationPreferencesScreen(onBack = { showNotifications = false })
         return
@@ -93,6 +99,13 @@ fun AdminSettingsTab(
                 SettingsItem(icon = Icons.Filled.Person, title = "Profile", subtitle = "Manage your account", onClick = {
                     showProfile = true
                 })
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = OutlineVariant)
+                SettingsItem(
+                    icon = Icons.Filled.PersonAdd,
+                    title = "Waiting parents",
+                    subtitle = "Approve or remove waiting signups",
+                    onClick = { showWaitingParents = true }
+                )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = OutlineVariant)
                 SettingsItem(icon = Icons.Filled.Lock, title = "Change Password", subtitle = "Email yourself a reset link", onClick = {
                     showPasswordReset = true

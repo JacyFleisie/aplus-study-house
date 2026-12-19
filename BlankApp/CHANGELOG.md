@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.23] — 2026-12-19
+
+### Added
+- Three signup paths for the R500 parent registration fee after the parent enters their details: **Pay by card**, **Pay cash**, and **Already paid**.
+- Waiting account state with reason `cash` or `already_paid`. New accounts stay waiting until the school owner approves them or PayFast confirms the card payment. Parents cannot set their own account to active or change the reason.
+- Owner-only **Waiting parents** list in Admin → Settings. Each row shows name, email, phone, child, date and reason, with **Approve** and **Remove**.
+- A waiting parent sees only: "Your account is waiting for the school to confirm your payment." They cannot read or write app data while waiting.
+- Approve or PayFast confirmation records the R500 registration payment once, so the parent is never asked for the R500 again (registration payment step and new registration invoice are skipped).
+- The card checkout now refuses to start for cash / already-paid signup paths and for parents who already have a verified registration payment.
+
+### Removal note
+- The signup buttons, waiting list and database rules are separate from normal parent accounts. To remove one signup path later, hide its button in `CreateAccountScreen.kt` (the `submitSignup("...")` button block); existing approved accounts stay active and unchanged. The waiting list and rules live on the admin side and in migration `021_signup_waiting_accounts.sql`.
+
 ## [1.6.22] — 2026-12-18
 
 ### Security
