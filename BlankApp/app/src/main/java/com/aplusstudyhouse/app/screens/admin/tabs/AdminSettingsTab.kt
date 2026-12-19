@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.aplusstudyhouse.app.data.PASSWORD_RESET_EMAIL_ENABLED
 import com.aplusstudyhouse.app.screens.admin.WaitingParentsScreen
 import com.aplusstudyhouse.app.screens.admin.components.SettingsItem
 import com.aplusstudyhouse.app.screens.parent.NotificationPreferencesScreen
@@ -67,7 +68,8 @@ fun AdminSettingsTab(
         AdminProfileScreen(onBack = { showProfile = false })
         return
     }
-    if (showPasswordReset) {
+    // Hidden while email/password reset is off.
+    if (PASSWORD_RESET_EMAIL_ENABLED && showPasswordReset) {
         ChangePasswordScreen(onBack = { showPasswordReset = false })
         return
     }
@@ -114,10 +116,14 @@ fun AdminSettingsTab(
                     subtitle = "Approve or remove waiting signups",
                     onClick = { showWaitingParents = true }
                 )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = OutlineVariant)
-                SettingsItem(icon = Icons.Filled.Lock, title = "Change Password", subtitle = "Email yourself a reset link", onClick = {
-                    showPasswordReset = true
-                })
+                // Hidden while email/password reset is off. Turn it back on with
+                // PASSWORD_RESET_EMAIL_ENABLED in AuthRepository.kt.
+                if (PASSWORD_RESET_EMAIL_ENABLED) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = OutlineVariant)
+                    SettingsItem(icon = Icons.Filled.Lock, title = "Change Password", subtitle = "Email yourself a reset link", onClick = {
+                        showPasswordReset = true
+                    })
+                }
             }
         }
 

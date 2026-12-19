@@ -19,6 +19,27 @@ data class AuthResult(
     val authToken: String? = null
 )
 
+/**
+ * Password-reset email switch.
+ *
+ * Email is OFF for now: Jacy asked the app to work from start to finish with no
+ * email at all. While this is false:
+ *  - no password reset email is requested from Supabase;
+ *  - the "Forgot Password?" link, its screen and the "Change Password" / "Email
+ *    yourself a reset link" items are hidden;
+ *  - no "check your email" screen can be reached.
+ *
+ * Login and signup still work because "Confirm email" is OFF in Supabase
+ * (mailer_autoconfirm = true), so signup sends no confirmation mail.
+ *
+ * To turn password reset emails back on later:
+ *  1. Set PASSWORD_RESET_EMAIL_ENABLED to true below.
+ *  2. Make sure the Supabase project can send auth emails (SMTP configured).
+ * The Forgot Password link/screen and Change Password screen turn back on
+ * automatically because they check this same flag.
+ */
+const val PASSWORD_RESET_EMAIL_ENABLED = false
+
 object AuthRepository {
     // Current logged-in user
     private var currentUser: MockUser? = null
@@ -94,7 +115,7 @@ object AuthRepository {
                     errorMsg.contains("Invalid login credentials") ->
                         AuthResult(false, "Invalid email or password. Please try again.")
                     errorMsg.contains("Email not confirmed") ->
-                        AuthResult(false, "Please confirm your email before logging in.")
+                        AuthResult(false, "Please contact the school office for help with your account.")
                     else -> AuthResult(false, "Login failed: $errorMsg")
                 }
             }
@@ -198,6 +219,9 @@ object AuthRepository {
                     )
                 }
 
+            // Email is off: Supabase "Confirm email" is OFF in the live project,
+            // so this signup call creates an active account and sends no email.
+            // Do not add a resend/confirmation call while email is off.
             val response = SupabaseConfig.supabaseAuth("signup", body.toString())
 
             if (response == null) {
@@ -211,7 +235,9 @@ object AuthRepository {
                         AuthResult(false, "An account with this email already exists")
                     errorMsg.contains("weak") ->
                         AuthResult(false, "Password is too weak. Use at least 8 characters.")
-                    else -> AuthResult(false, "Account creation failed: $errorMsg")
+                    errorMsg.contains("email", ignoreCase = true) ->
+                        AuthResult(false, "Could not create the account. Please contact the school office for help.")
+                    else -> AuthResult(false, "Could not create the account. Please try again.")
                 }
             }
 
@@ -263,8 +289,16 @@ object AuthRepository {
     // ============================================
     // RESET PASSWORD
     // ============================================
+    // Hidden while PASSWORD_RESET_EMAIL_ENABLED is false. If called anyway, it
+    // returns a plain office message and never asks Supabase to send an email.
     suspend fun resetPassword(email: String): AuthResult =
         withContext(Dispatchers.IO) {
+            if (!PASSWORD_RESET_EMAIL_ENABLED) {
+                return@withContext AuthResult(
+                    false,
+                    "Password resets are handled by the school office. Please contact the office."
+                )
+            }
             if (isUsingBackend()) {
                 resetPasswordWithSupabase(email)
             } else {

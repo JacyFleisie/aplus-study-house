@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.25] — 2026-12-19
+
+### Changed
+- The app now works with no email at all for the moment. The **Forgot Password?** link on the login screen is hidden, and its screen cannot be reached. The **Change Password** / "Email yourself a reset link" option is hidden on the parent and owner profile screens.
+- No password reset email is requested from Supabase while email is off. If the reset code is called anyway, it returns a plain message that the school office handles password resets and sends nothing.
+- Login and signup work as before, because Confirm email is off in the live Supabase project, so signup sends no confirmation mail. No screen shows a "check your email" message or a technical mail error.
+
+### Turning password reset emails back on later
+- Set `PASSWORD_RESET_EMAIL_ENABLED = true` in `BlankApp/app/src/main/java/com/aplusstudyhouse/app/data/AuthRepository.kt` (change `false` to `true`). Make sure Supabase can send auth emails (SMTP is set up) before turning it on. The Forgot Password link/screen and Change Password screens return automatically because they check this same flag.
+
+### Resetting a parent password by hand
+- Margaret can reset a parent's password in the Supabase dashboard: go to **Authentication → Users**, find the parent by email and open their row, set a new password and save it, then tell the parent the new password. The app does not send any email for this. The same steps are in `BlankApp/README.md` and `BlankApp/supabase/SETUP_GUIDE.md`.
+
 ## [1.6.24] — 2026-12-19
 
 ### Changed

@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aplusstudyhouse.app.data.AuthRepository
+import com.aplusstudyhouse.app.data.PASSWORD_RESET_EMAIL_ENABLED
 import com.aplusstudyhouse.app.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -145,9 +146,24 @@ fun AdminProfileScreen(onBack: () -> Unit) {
 }
 
 // ================= CHANGE PASSWORD =================
+// Hidden while email/password reset is off. Turn it back on with
+// PASSWORD_RESET_EMAIL_ENABLED in AuthRepository.kt. If reached while off it
+// shows a plain office message and never asks Supabase to send an email.
 
 @Composable
 fun ChangePasswordScreen(onBack: () -> Unit) {
+    if (!PASSWORD_RESET_EMAIL_ENABLED) {
+        SettingsSubScreen(title = "Change Password", onBack = onBack) {
+            InfoCard("Password Reset", Icons.Filled.Lock) {
+                Text(
+                    "Password resets are handled by the school office. Please contact the office on 076 561 6648 for help.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = OnBackground
+                )
+            }
+        }
+        return
+    }
     val scope = rememberCoroutineScope()
     val email = AuthRepository.getCurrentUser()?.email ?: ""
     var resetMessage by remember { mutableStateOf<String?>(null) }

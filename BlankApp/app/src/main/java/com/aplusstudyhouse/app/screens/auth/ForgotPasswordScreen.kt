@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aplusstudyhouse.app.ui.theme.*
 
+// Hidden while email/password reset is off. Turn it back on with
+// PASSWORD_RESET_EMAIL_ENABLED in AuthRepository.kt.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ForgotPasswordScreen(

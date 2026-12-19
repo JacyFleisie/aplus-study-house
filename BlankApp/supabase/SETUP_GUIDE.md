@@ -82,6 +82,20 @@ If login succeeds, the database is connected!
 - Check the user was created in Authentication → Users
 - Make sure email confirmation was checked
 
+## Resetting a parent's password by hand (no email)
+
+The app sends no emails at the moment, so password reset links are hidden. If a parent forgets their password, follow these steps:
+
+1. Open the Supabase dashboard for the school project.
+2. Go to **Authentication → Users** in the left sidebar.
+3. Find the parent by their email address and click their row.
+4. Set a new password for the parent and save it.
+5. Tell the parent the new password. Ask them to keep it private.
+
+The parent can now log in with the new password. The app does not send any email for this.
+
+To turn password reset emails back on later, set `PASSWORD_RESET_EMAIL_ENABLED = true` in `BlankApp/app/src/main/java/com/aplusstudyhouse/app/data/AuthRepository.kt` and make sure SMTP is set up in Supabase.
+
 ## Database Schema Overview
 
 ```

@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.aplusstudyhouse.app.data.PASSWORD_RESET_EMAIL_ENABLED
 import com.aplusstudyhouse.app.ui.theme.*
 
 // Bottom navigation per spec: Home · Children · Finance · Messages · Profile
@@ -51,7 +52,8 @@ fun ParentDashboardScreen(
             return@RequireRegisteredChild
         }
 
-        if (showPasswordReset) {
+        // Hidden while email/password reset is off.
+        if (PASSWORD_RESET_EMAIL_ENABLED && showPasswordReset) {
             com.aplusstudyhouse.app.screens.settings.ChangePasswordScreen(onBack = { showPasswordReset = false })
             return@RequireRegisteredChild
         }

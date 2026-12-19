@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aplusstudyhouse.app.data.AuthRepository
+import com.aplusstudyhouse.app.data.PASSWORD_RESET_EMAIL_ENABLED
 import com.aplusstudyhouse.app.data.SessionStore
 import com.aplusstudyhouse.app.data.UserRole
 import com.aplusstudyhouse.app.ui.theme.*
@@ -312,20 +313,23 @@ fun LoginScreen(
                         Text("Remember me", style = MaterialTheme.typography.bodyMedium, color = OnBackground)
                     }
 
-                    // Forgot Password
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Text(
-                            text = "Forgot Password?",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Primary,
-                            modifier =
-                                Modifier
-                                    .clickable { onForgotPasswordClick() }
-                                    .padding(vertical = 4.dp)
-                        )
+                    // Forgot Password: hidden while email/password reset is off.
+                    // Turn it back on with PASSWORD_RESET_EMAIL_ENABLED in AuthRepository.kt.
+                    if (PASSWORD_RESET_EMAIL_ENABLED) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Text(
+                                text = "Forgot Password?",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Primary,
+                                modifier =
+                                    Modifier
+                                        .clickable { onForgotPasswordClick() }
+                                        .padding(vertical = 4.dp)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))

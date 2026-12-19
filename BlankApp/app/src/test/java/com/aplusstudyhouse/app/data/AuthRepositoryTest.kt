@@ -103,13 +103,14 @@ class AuthRepositoryTest {
     }
 
     @Test
-    fun `reset password returns useful result for known and unknown users`() =
+    fun `reset password is disabled while email is off`() =
         kotlinx.coroutines.runBlocking {
             val known = AuthRepository.resetPassword("admin@aplusstudy.co.za")
             val unknown = AuthRepository.resetPassword("unknown${System.currentTimeMillis()}@example.com")
 
-            assertTrue(known.success)
-            assertFalse(unknown.success)
+            assertFalse("Reset email must not be sent while email is off", known.success)
+            assertFalse("Reset email must not be sent while email is off", unknown.success)
+            assertTrue(known.message.contains("school office"))
         }
 
     // ============================================

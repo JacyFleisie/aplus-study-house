@@ -16,6 +16,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.aplusstudyhouse.app.data.AuditLogger
 import com.aplusstudyhouse.app.data.AuthRepository
+import com.aplusstudyhouse.app.data.PASSWORD_RESET_EMAIL_ENABLED
 import com.aplusstudyhouse.app.data.RegistrationDraft
 import com.aplusstudyhouse.app.data.RegistrationDraftStore
 import com.aplusstudyhouse.app.data.RegistrationPhotoStore
@@ -150,7 +151,11 @@ fun AppNavigation(
                     }
                 },
                 onCreateAccountClick = { navController.navigate(Screen.CreateAccount.route) },
-                onForgotPasswordClick = { navController.navigate(Screen.ForgotPassword.route) }
+                onForgotPasswordClick = {
+                    if (PASSWORD_RESET_EMAIL_ENABLED) {
+                        navController.navigate(Screen.ForgotPassword.route)
+                    }
+                }
             )
         }
 
@@ -231,17 +236,22 @@ fun AppNavigation(
             )
         }
 
-        // Forgot Password
-        composable(Screen.ForgotPassword.route) {
-            ForgotPasswordScreen(
-                onBackClick = { navController.popBackStack() },
-                onSubmitClick = { },
-                onLoginClick = {
-                    navController.navigate(Screen.Login.route) {
-                        popUpTo(Screen.Login.route) { inclusive = true }
+        // Forgot Password: hidden while email/password reset is off.
+        // Turn it back on with PASSWORD_RESET_EMAIL_ENABLED in AuthRepository.kt.
+        if (PASSWORD_RESET_EMAIL_ENABLED) {
+            composable(Screen.ForgotPassword.route) {
+                ForgotPasswordScreen(
+                    onBackClick = { navController.popBackStack() },
+                    onSubmitClick = { email ->
+                        registrationScope.launch { AuthRepository.resetPassword(email) }
+                    },
+                    onLoginClick = {
+                        navController.navigate(Screen.Login.route) {
+                            popUpTo(Screen.Login.route) { inclusive = true }
+                        }
                     }
-                }
-            )
+                )
+            }
         }
 
         // ============================================

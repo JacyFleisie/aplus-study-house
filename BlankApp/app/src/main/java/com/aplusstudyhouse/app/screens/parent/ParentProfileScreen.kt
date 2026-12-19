@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aplusstudyhouse.app.data.AuthRepository
+import com.aplusstudyhouse.app.data.PASSWORD_RESET_EMAIL_ENABLED
 import com.aplusstudyhouse.app.ui.theme.*
 import com.aplusstudyhouse.app.updater.AppUpdater
 import com.aplusstudyhouse.app.updater.UpdateCheckCache
@@ -135,13 +136,17 @@ fun ParentProfileScreen(
                     subtitle = "Choose which notifications you receive",
                     onClick = onNavigateToNotifications
                 )
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = OutlineVariant)
-                SettingsItem(
-                    icon = Icons.Filled.Lock,
-                    title = "Change Password",
-                    subtitle = "Email yourself a reset link",
-                    onClick = onChangePassword
-                )
+                // Hidden while email/password reset is off. Turn it back on with
+                // PASSWORD_RESET_EMAIL_ENABLED in AuthRepository.kt.
+                if (PASSWORD_RESET_EMAIL_ENABLED) {
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = OutlineVariant)
+                    SettingsItem(
+                        icon = Icons.Filled.Lock,
+                        title = "Change Password",
+                        subtitle = "Email yourself a reset link",
+                        onClick = onChangePassword
+                    )
+                }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = OutlineVariant)
                 SettingsItem(
                     icon = Icons.Filled.Security,

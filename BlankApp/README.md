@@ -53,6 +53,19 @@ A school management app for parents and administrators. Built with Kotlin, Jetpa
    ./gradlew assembleRelease
    ```
 
+## Parent password resets (no email for now)
+
+The app sends no emails at the moment. The **Forgot Password?** link and the **Change Password** reset-link screens are hidden. To turn password reset emails back on later, set `PASSWORD_RESET_EMAIL_ENABLED = true` in `app/src/main/java/com/aplusstudyhouse/app/data/AuthRepository.kt` and make sure SMTP is set up in Supabase.
+
+If a parent forgets their password, Margaret resets it by hand in the Supabase dashboard:
+
+1. Open the Supabase dashboard for the school project and go to **Authentication → Users**.
+2. Find the parent by their email address and click their row.
+3. Set a new password for the parent and save it.
+4. Tell the parent the new password. Ask them to keep it private.
+
+The parent can then log in with the new password. The app sends no email for this.
+
 ## Architecture
 
 - **Frontend**: Kotlin + Jetpack Compose + Material 3
