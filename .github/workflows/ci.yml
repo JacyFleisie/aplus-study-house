@@ -22,6 +22,18 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Write supabase.properties
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          cd BlankApp
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ]; then
+            printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" > supabase.properties
+          else
+            echo "Supabase secrets not available in this build (PR from fork); debug build will have empty settings."
+          fi
+
       - name: Build + unit tests
         working-directory: BlankApp
         run: ./gradlew testDebugUnitTest assembleDebug --console=plain
@@ -73,9 +85,34 @@ jobs:
           printf 'storeFile=../aplus-study-house.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
 
+      - name: Write supabase.properties
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          cd BlankApp
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::SUPABASE_URL and SUPABASE_ANON_KEY repository secrets must be set before releasing."
+            exit 1
+          fi
+          printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" > supabase.properties
+
       - name: Build signed release APK
         working-directory: BlankApp
         run: ./gradlew assembleRelease --console=plain
+
+      - name: Verify APK has Supabase settings
+        working-directory: BlankApp
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          rm -rf /tmp/apkcheck && mkdir -p /tmp/apkcheck
+          unzip -o -q "$APK" 'classes*.dex' -d /tmp/apkcheck
+          if ! grep -rqaF "$SUPABASE_URL" /tmp/apkcheck; then
+            echo "::error::Release APK does not contain the Supabase URL. Refusing to publish."
+            exit 1
+          fi
 
       - name: Attach APK to GitHub Release
         uses: softprops/action-gh-release@v2

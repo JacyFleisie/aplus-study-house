@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.26] — 2026-12-19
+
+### Fixed
+- GitHub release APKs now include the Supabase URL and anon key. The release workflow writes `BlankApp/supabase.properties` from repository secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` before the build, so a published APK can log in again.
+- A release build with empty Supabase settings now fails instead of producing a broken APK. The Gradle task `checkSupabaseConfig` guards `assembleRelease`, and the workflow also checks that the built APK contains the Supabase URL before it publishes.
+
+### Added
+- A visible **Update available** dialog on app start. It appears when the startup update check finds a newer version, shows the new version and size, and has **Update now** (downloads and opens the installer) and **Later** (hides that version until a newer one is released). The About → Updates screen still works as before.
+
 ## [1.6.25] — 2026-12-19
 
 ### Changed

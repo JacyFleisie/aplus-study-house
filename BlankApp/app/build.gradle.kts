@@ -92,6 +92,29 @@ tasks.matching { it.name == "assembleRelease" }.configureEach {
     dependsOn("checkVersionBump")
 }
 
+// ============================================
+// SUPABASE GUARD — a release APK with empty Supabase settings cannot work
+// (login shows "Server not configured"). Fail the release build instead of
+// publishing a broken APK.
+// ============================================
+tasks.register("checkSupabaseConfig") {
+    doLast {
+        val url = supabaseProperties.getProperty("SUPABASE_URL", "").trim()
+        val anonKey = supabaseProperties.getProperty("SUPABASE_ANON_KEY", "").trim()
+        if (url.isBlank() || anonKey.isBlank() || !url.startsWith("https://")) {
+            throw GradleException(
+                "checkSupabaseConfig: SUPABASE_URL and SUPABASE_ANON_KEY must be set in " +
+                    "BlankApp/supabase.properties before building a release APK.",
+            )
+        }
+        logger.lifecycle("checkSupabaseConfig: OK — Supabase settings present")
+    }
+}
+
+tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach {
+    dependsOn("checkSupabaseConfig")
+}
+
 // Load keystore properties from gitignored file
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties()
@@ -111,8 +134,8 @@ if (supabasePropertiesFile.exists()) {
 // latest GitHub release tag, so these MUST be bumped together on every
 // release. Bump appVersionCode by 1 and appVersionName to the tag name
 // (without the leading 'v').
-val appVersionCode = 53
-val appVersionName = "1.6.25"
+val appVersionCode = 54
+val appVersionName = "1.6.26"
 
 android {
     namespace = "com.aplusstudyhouse.app"
