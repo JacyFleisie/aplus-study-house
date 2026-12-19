@@ -134,8 +134,8 @@ if (supabasePropertiesFile.exists()) {
 // latest GitHub release tag, so these MUST be bumped together on every
 // release. Bump appVersionCode by 1 and appVersionName to the tag name
 // (without the leading 'v').
-val appVersionCode = 54
-val appVersionName = "1.6.26"
+val appVersionCode = 55
+val appVersionName = "1.6.27"
 
 android {
     namespace = "com.aplusstudyhouse.app"

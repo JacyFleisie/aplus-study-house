@@ -36,18 +36,18 @@ data class UpdateInfo(
 )
 
 @Serializable
-private data class Asset(
+internal data class Asset(
     val name: String = "",
     val browser_download_url: String = "",
     val size: Long = 0
 )
 
 @Serializable
-private data class GithubRelease(
+internal data class GithubRelease(
     val tag_name: String = "",
-    val name: String = "",
+    val name: String? = null,
     val html_url: String = "",
-    val body: String = "",
+    val body: String? = null,
     val assets: List<Asset> = emptyList()
 )
 
@@ -66,7 +66,11 @@ object AppUpdater {
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
-    private val json = Json { ignoreUnknownKeys = true }
+    // coerceInputValues turns JSON null into the default value for fields
+    // like `body` (GitHub sends "body": null for releases with no notes).
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+
+    internal fun parseReleaseJson(body: String): GithubRelease = json.decodeFromString(body)
 
     fun currentVersion(): String = BuildConfig.VERSION_NAME
 
@@ -94,7 +98,7 @@ object AppUpdater {
                         notes = "Could not reach update server (code ${resp.code})."
                     )
                 }
-                val release = json.decodeFromString<GithubRelease>(bodyStr)
+                val release = parseReleaseJson(bodyStr)
                 val latest = release.tag_name.removePrefix("v").removePrefix("V")
                 val apkAsset = release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
                 val available = isNewer(latest, cur)
@@ -111,7 +115,8 @@ object AppUpdater {
                     apkSizeBytes = apkAsset?.size ?: 0,
                     notes =
                         if (available) {
-                            (release.body.ifBlank { release.name }).takeIf { it.isNotBlank() }
+                            (release.body.orEmpty().ifBlank { release.name.orEmpty() })
+                                .takeIf { it.isNotBlank() }
                                 ?: "Version $latest is available."
                         } else {
                             "You are on the latest version ($cur)."

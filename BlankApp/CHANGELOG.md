@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.27] — 2026-12-19
+
+### Fixed
+- The update check no longer fails when a GitHub release has no notes (`"body": null`). This broke the check, the About → Updates screen and the startup update prompt on v1.6.26. The parser now accepts null `body` and `name` fields.
+
 ## [1.6.26] — 2026-12-19
 
 ### Fixed

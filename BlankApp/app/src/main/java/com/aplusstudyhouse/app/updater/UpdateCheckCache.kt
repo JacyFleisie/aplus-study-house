@@ -30,7 +30,7 @@ object UpdateCheckCache {
     /** Re-check the live API at most this often (6 hours). */
     const val MAX_AGE_MS: Long = 6 * 60 * 60 * 1000L
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val mutex = Mutex()
 
     @Serializable
