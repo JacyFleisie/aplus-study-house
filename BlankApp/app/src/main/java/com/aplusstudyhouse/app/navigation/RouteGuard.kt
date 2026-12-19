@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aplusstudyhouse.app.data.AuthRepository
+import com.aplusstudyhouse.app.data.SupabaseRepository
 import com.aplusstudyhouse.app.data.UserRole
 import com.aplusstudyhouse.app.screens.auth.WaitingForApprovalScreen
 import com.aplusstudyhouse.app.ui.theme.*
@@ -129,6 +130,7 @@ fun RequireAuth(
 @Composable
 fun RequireParent(
     navController: androidx.navigation.NavHostController,
+    allowSignupOnboarding: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val authState = rememberAuthState()
@@ -158,19 +160,38 @@ fun RequireParent(
         }
         is AuthState.Authenticated -> {
             if (authState.user.role == UserRole.PARENT && authState.user.accountStatus == "waiting") {
-                WaitingForApprovalScreen(
-                    onApproved = {
-                        navController.navigate(Screen.ParentDashboard.route) {
-                            popUpTo(0) { inclusive = true }
+                when {
+                    // Before choosing a path the parent is in onboarding. Only
+                    // onboarding routes pass this flag; app content stays blocked.
+                    allowSignupOnboarding && authState.user.signupPath == null -> content()
+                    authState.user.signupPath == null -> {
+                        // Any attempt to open app content goes back to onboarding.
+                        LaunchedEffect(Unit) {
+                            navController.navigate(Screen.OnboardingEntry.route) {
+                                popUpTo(0) { inclusive = true }
+                            }
                         }
-                    },
-                    onLogout = {
-                        AuthRepository.signOut()
-                        navController.navigate(Screen.Login.route) {
-                            popUpTo(0) { inclusive = true }
+                        Box(
+                            modifier = Modifier.fillMaxSize().background(Background),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = Primary, modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
                         }
                     }
-                )
+                    else -> WaitingForApprovalScreen(
+                        onApproved = {
+                            navController.navigate(Screen.ParentDashboard.route) {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        },
+                        onLogout = {
+                            AuthRepository.signOut()
+                            navController.navigate(Screen.Login.route) {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        }
+                    )
+                }
             } else if (authState.user.role == UserRole.PARENT) {
                 content()
             } else {
@@ -192,6 +213,89 @@ fun RequireParent(
                         }
                     }
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Guard for the signup path screen: only a waiting parent with no path yet and
+ * a submitted registration application can pick a path.
+ */
+@Composable
+fun RequireSignupPath(
+    navController: androidx.navigation.NavHostController,
+    content: @Composable () -> Unit
+) {
+    val authState = rememberAuthState()
+
+    when (authState) {
+        is AuthState.Loading -> {
+            Box(
+                modifier = Modifier.fillMaxSize().background(Background),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    color = Primary,
+                    modifier = Modifier.size(32.dp),
+                    strokeWidth = 3.dp
+                )
+            }
+        }
+        is AuthState.Unauthenticated -> {
+            LaunchedEffect(Unit) {
+                navController.navigate(Screen.Login.route) { popUpTo(0) { inclusive = true } }
+            }
+        }
+        is AuthState.Authenticated -> {
+            val user = authState.user
+            if (user.role != UserRole.PARENT) {
+                AccessDeniedScreen(
+                    requiredRole = "Parent",
+                    actualRole = user.role.name,
+                    onGoBack = { navController.popBackStack() },
+                    onGoHome = {
+                        navController.navigate(Screen.AdminDashboard.route) { popUpTo(0) { inclusive = true } }
+                    }
+                )
+            } else if (user.accountStatus == "waiting" && user.signupPath == null) {
+                var checking by remember(user.id) { mutableStateOf(true) }
+                LaunchedEffect(user.id) {
+                    val apps = SupabaseRepository.getParentApplications(user.id)
+                    if (apps.isEmpty()) {
+                        navController.navigate(Screen.RegistrationStart.route) {
+                            popUpTo(Screen.SignupPath.route) { inclusive = true }
+                        }
+                    } else {
+                        checking = false
+                    }
+                }
+                if (checking) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(Background),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = Primary, modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+                    }
+                } else {
+                    content()
+                }
+            } else if (user.accountStatus == "waiting") {
+                WaitingForApprovalScreen(
+                    onApproved = {
+                        navController.navigate(Screen.ParentDashboard.route) { popUpTo(0) { inclusive = true } }
+                    },
+                    onLogout = {
+                        AuthRepository.signOut()
+                        navController.navigate(Screen.Login.route) { popUpTo(0) { inclusive = true } }
+                    }
+                )
+            } else {
+                LaunchedEffect(Unit) {
+                    navController.navigate(Screen.ParentDashboard.route) {
+                        popUpTo(Screen.SignupPath.route) { inclusive = true }
+                    }
+                }
             }
         }
     }

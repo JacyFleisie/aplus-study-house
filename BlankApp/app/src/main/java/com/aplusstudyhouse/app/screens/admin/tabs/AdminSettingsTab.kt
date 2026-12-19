@@ -37,7 +37,8 @@ private const val TAG = "AdminSettings"
 fun AdminSettingsTab(
     onLogout: () -> Unit,
     onNavigateToCrashLogs: () -> Unit = {},
-    onNavigateToAbout: () -> Unit = {}
+    onNavigateToAbout: () -> Unit = {},
+    onWaitingParentsChanged: (Boolean) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var showNotifications by remember { mutableStateOf(false) }
@@ -45,6 +46,13 @@ fun AdminSettingsTab(
     var showPasswordReset by remember { mutableStateOf(false) }
     var showSecurityInfo by remember { mutableStateOf(false) }
     var showWaitingParents by remember { mutableStateOf(false) }
+
+    // The Waiting parents screen has its own top bar. Hide the outer Settings
+    // title bar while it is open so only one title bar shows.
+    DisposableEffect(showWaitingParents) {
+        onWaitingParentsChanged(showWaitingParents)
+        onDispose { if (showWaitingParents) onWaitingParentsChanged(false) }
+    }
 
     // Full-screen sub-pages (no popups)
     if (showWaitingParents) {

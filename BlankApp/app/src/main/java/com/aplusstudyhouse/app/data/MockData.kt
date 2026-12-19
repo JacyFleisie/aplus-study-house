@@ -28,7 +28,9 @@ data class MockUser(
     val accountStatus: String = "active",
     /** "cash", "already_paid", or null (card payment pending). */
     val waitingReason: String? = null,
-    val waitingChildName: String = ""
+    val waitingChildName: String = "",
+    /** "card", "cash", "already_paid", or null before the path is chosen. */
+    val signupPath: String? = null
 )
 
 enum class UserRole {

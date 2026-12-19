@@ -93,7 +93,7 @@ fun ParentDetailsScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "Step 6 of 9 — Parent / Guardian Details",
+                "Step 6 of 8 — Parent / Guardian Details",
                 style = MaterialTheme.typography.bodySmall,
                 color = OnSurfaceVariant
             )

@@ -267,11 +267,19 @@ serve(async (req: Request) => {
       // blocks starting a second R500 checkout for the same parent.
       const { data: profileRow, error: profileError } = await admin
         .from("profiles")
-        .select("account_status, waiting_reason")
+        .select("account_status, waiting_reason, signup_path")
         .eq("id", parentId)
         .maybeSingle();
       if (profileError || !profileRow) {
         return new Response(JSON.stringify({ error: "Profile not found" }), { status: 404 });
+      }
+      // A waiting parent must have submitted registration and picked the card
+      // path. Cash, already-paid and not-yet-chosen accounts cannot pay by card.
+      if (profileRow.account_status === "waiting" && profileRow.signup_path !== "card") {
+        return new Response(
+          JSON.stringify({ error: "This signup path does not allow card payment" }),
+          { status: 409 }
+        );
       }
       if (profileRow.account_status === "waiting" && profileRow.waiting_reason !== null) {
         return new Response(

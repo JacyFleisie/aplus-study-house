@@ -87,7 +87,7 @@ fun MedicalInfoScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "Step 5 of 9 — Medical Information",
+                "Step 5 of 8 — Medical Information",
                 style = MaterialTheme.typography.bodySmall,
                 color = OnSurfaceVariant
             )

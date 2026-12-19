@@ -83,7 +83,7 @@ fun CollectionTransportScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "Step 4 of 9 — Collection & Transport",
+                "Step 4 of 8 — Collection & Transport",
                 style = MaterialTheme.typography.bodySmall,
                 color = OnSurfaceVariant
             )

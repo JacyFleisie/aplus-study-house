@@ -52,23 +52,25 @@ class RouteTest {
     }
 
     @Test
-    fun `all 9 registration step routes are defined`() {
+    fun `all registration step routes are defined and signup path comes after submit`() {
         val registrationRoutes =
             listOf(
                 Screen.RegistrationStart.route,
+                Screen.RegistrationInfoAck.route,
                 Screen.RegistrationStudentDetails.route,
                 Screen.RegistrationSportsActivities.route,
                 Screen.RegistrationCollection.route,
                 Screen.RegistrationMedical.route,
                 Screen.RegistrationParentDetails.route,
                 Screen.RegistrationConsent.route,
-                Screen.RegistrationPayment.route,
                 Screen.RegistrationSubmit.route
             )
         assertEquals("Should have 9 registration routes", 9, registrationRoutes.size)
         registrationRoutes.forEach { route ->
             assertTrue("Route '$route' should not be blank", route.isNotBlank())
         }
+        assertEquals("signup_path", Screen.SignupPath.route)
+        assertEquals("onboarding_entry", Screen.OnboardingEntry.route)
     }
 
     // ============================================
@@ -166,8 +168,9 @@ class RouteTest {
                 Screen.RegistrationMedical.route,
                 Screen.RegistrationParentDetails.route,
                 Screen.RegistrationConsent.route,
-                Screen.RegistrationPayment.route,
                 Screen.RegistrationSubmit.route,
+                Screen.SignupPath.route,
+                Screen.OnboardingEntry.route,
                 Screen.AdminFinancePayment.route,
                 Screen.CrashLogs.route
             )

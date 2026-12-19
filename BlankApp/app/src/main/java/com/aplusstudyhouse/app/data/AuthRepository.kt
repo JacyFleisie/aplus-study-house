@@ -161,12 +161,11 @@ object AuthRepository {
         email: String,
         phone: String,
         password: String,
-        signupPath: String = "card",
         childName: String = ""
     ): AuthResult =
         withContext(Dispatchers.IO) {
             if (isUsingBackend()) {
-                createAccountWithSupabase(fullName, email, phone, password, signupPath, childName)
+                createAccountWithSupabase(fullName, email, phone, password, childName)
             } else {
                 if (com.aplusstudyhouse.app.BuildConfig.DEBUG) {
                     createAccountWithMock(fullName, email, phone, password)
@@ -181,7 +180,6 @@ object AuthRepository {
         email: String,
         phone: String,
         password: String,
-        signupPath: String,
         childName: String
     ): AuthResult {
         return try {
@@ -195,7 +193,6 @@ object AuthRepository {
                             put("full_name", fullName)
                             put("phone", phone)
                             put("role", "parent")
-                            put("signup_path", signupPath)
                             put("child_name", childName)
                         }
                     )
@@ -418,8 +415,9 @@ object AuthRepository {
             employer = profile.optString("employer", ""),
             workPhone = profile.optString("work_phone", ""),
             accountStatus = profile.optString("account_status", "active"),
-            waitingReason = profile.optString("waiting_reason", "").ifBlank { null },
-            waitingChildName = profile.optString("waiting_child_name", "")
+            waitingReason = if (profile.isNull("waiting_reason")) null else profile.optString("waiting_reason", "").ifBlank { null },
+            waitingChildName = if (profile.isNull("waiting_child_name")) "" else profile.optString("waiting_child_name", ""),
+            signupPath = if (profile.isNull("signup_path")) null else profile.optString("signup_path", "").ifBlank { null }
         )
     }
 

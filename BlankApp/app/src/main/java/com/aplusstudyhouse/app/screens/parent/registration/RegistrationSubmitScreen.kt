@@ -18,7 +18,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aplusstudyhouse.app.data.AuthRepository
-import com.aplusstudyhouse.app.data.SupabaseRepository
 import com.aplusstudyhouse.app.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,13 +32,6 @@ fun RegistrationSubmitScreen(
 ) {
     var submitted by rememberSaveable { mutableStateOf(false) }
     var agreedToTerms by rememberSaveable { mutableStateOf(false) }
-    var feeSettled by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        feeSettled =
-            SupabaseRepository.hasVerifiedRegistrationPayment(
-                AuthRepository.getCurrentUser()?.id.orEmpty()
-            )
-    }
 
     Scaffold(
         topBar = {
@@ -76,7 +68,7 @@ fun RegistrationSubmitScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "Step 9 of 9 — Submit Application",
+                "Step 8 of 8 — Submit Application",
                 style = MaterialTheme.typography.bodySmall,
                 color = OnSurfaceVariant
             )
@@ -114,8 +106,6 @@ fun RegistrationSubmitScreen(
                         SummaryItem("Medical Information", "✓ Completed", Success)
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = OutlineVariant)
                         SummaryItem("Consent & Signature", "✓ Completed", Success)
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = OutlineVariant)
-                        SummaryItem("Registration Fee", if (feeSettled) "✓ Already paid" else "R500 — PayFast or cash", Success)
                     }
                 }
 
@@ -271,9 +261,8 @@ fun RegistrationSubmitScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         NextStepItem("1", "Our team reviews your application", Primary)
-                        NextStepItem("2", "We verify your payment", Secondary)
-                        NextStepItem("3", "You receive a notification with the decision", Success)
-                        NextStepItem("4", "If approved, your child's profile is created", Tertiary)
+                        NextStepItem("2", "You receive a notification with the decision", Success)
+                        NextStepItem("3", "If approved, your child's profile is created", Tertiary)
                     }
                 }
 
@@ -288,7 +277,7 @@ fun RegistrationSubmitScreen(
                     Icon(Icons.Filled.TrackChanges, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        "View Application Status",
+                        "Continue",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )

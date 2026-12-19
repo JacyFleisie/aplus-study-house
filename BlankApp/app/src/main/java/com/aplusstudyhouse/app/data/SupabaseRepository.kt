@@ -433,7 +433,7 @@ object SupabaseRepository {
                 val result =
                     SupabaseConfig.supabaseGet(
                         table = "profiles",
-                        query = "account_status=eq.waiting&select=*&order=created_at.desc",
+                        query = "account_status=eq.waiting&signup_path=not.is.null&select=*&order=created_at.desc",
                         authToken = authToken()
                     ) ?: return@withContext emptyList()
                 val arr = JSONArray(result)
@@ -450,8 +450,9 @@ object SupabaseRepository {
                             role = UserRole.PARENT,
                             createdAt = obj.optString("created_at", ""),
                             accountStatus = obj.optString("account_status", "waiting"),
-                            waitingReason = obj.optString("waiting_reason", "").ifBlank { null },
-                            waitingChildName = obj.optString("waiting_child_name", "")
+                            waitingReason = if (obj.isNull("waiting_reason")) null else obj.optString("waiting_reason", "").ifBlank { null },
+                            waitingChildName = if (obj.isNull("waiting_child_name")) "" else obj.optString("waiting_child_name", ""),
+                            signupPath = if (obj.isNull("signup_path")) null else obj.optString("signup_path", "").ifBlank { null }
                         )
                     )
                 }
@@ -459,6 +460,25 @@ object SupabaseRepository {
             } catch (e: Exception) {
                 recordError("getWaitingParents", e)
                 emptyList()
+            }
+        }
+
+    /**
+     * Save the parent's chosen signup path after registration submit.
+     * The server refuses this until a registration application exists.
+     */
+    suspend fun chooseSignupPath(path: String): Boolean =
+        withContext(Dispatchers.IO) {
+            if (!isUsingBackend()) return@withContext true
+            val raw =
+                supabaseRpc(
+                    "choose_signup_path",
+                    JSONObject().apply { put("p_path", path) }
+                ) ?: return@withContext false
+            try {
+                JSONObject(raw).optString("status") == "chosen"
+            } catch (e: Exception) {
+                false
             }
         }
 

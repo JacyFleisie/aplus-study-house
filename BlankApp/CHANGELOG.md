@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.24] — 2026-12-19
+
+### Changed
+- The login and create-account screens no longer ask for payment or the R500 fee. Creating an account now goes straight into the registration forms.
+- New order for a new parent: create account → fill in all child and parent details → submit the application → choose **Pay by card**, **Pay cash** or **Already paid**. The R500 amount is shown only on that final choice screen.
+- Removed the old payment step from the registration form flow. The registration form now has 8 steps and ends at Submit.
+- A waiting parent with no chosen path can use only their own registration form and application. All other app data stays blocked. App content stays blocked until they choose a path.
+- The server refuses to save a signup path until an application has been submitted, refuses PayFast before the card path is chosen, and refuses owner approval before a path is chosen.
+- After approval or PayFast confirmation, a parent with a submitted application enters the app without being asked to register again or pay the R500 again.
+
+### Fixed
+- The Waiting parents screen now shows only one title bar (the outer Settings title bar is hidden while the list is open).
+
+### Removal note
+- To remove one signup path later, hide its button in `SignupPathScreen.kt` (`showCardSignup` / `showCashSignup` / `showAlreadyPaidSignup`). The waiting list and rules live in migration `022_signup_path_after_registration.sql`.
+
 ## [1.6.23] — 2026-12-19
 
 ### Added

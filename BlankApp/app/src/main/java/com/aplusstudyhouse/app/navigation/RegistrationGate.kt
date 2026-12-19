@@ -46,16 +46,14 @@ fun RequireRegisteredChild(
                     AuditLogger.log("registration_gate_ok", "parentId=$parentId students=${students.size}")
                     true
                 } else {
-                    // Also check for approved/payment_verified applications (in case student creation failed but app is approved)
+                    // Any submitted application means registration is done; the
+                    // parent has already filled in all details before choosing a
+                    // signup path and should enter the app once approved.
                     val applications = SupabaseRepository.getParentApplications(parentId)
-                    val hasApprovedApp =
-                        applications.any {
-                            it.status == com.aplusstudyhouse.app.data.ApplicationStatus.APPROVED ||
-                                it.status == com.aplusstudyhouse.app.data.ApplicationStatus.PAYMENT_VERIFIED
-                        }
-                    Log.d("RegistrationGate", "Parent $parentId has approved app: $hasApprovedApp")
-                    AuditLogger.log("registration_gate_fallback", "parentId=$parentId approvedApp=$hasApprovedApp")
-                    hasApprovedApp
+                    val hasApplication = applications.isNotEmpty()
+                    Log.d("RegistrationGate", "Parent $parentId has application: $hasApplication")
+                    AuditLogger.log("registration_gate_fallback", "parentId=$parentId hasApplication=$hasApplication")
+                    hasApplication
                 }
             } catch (e: Exception) {
                 Log.e("RegistrationGate", "Error checking children", e)
@@ -180,7 +178,6 @@ fun RegistrationRequiredScreen(onRegisterChild: () -> Unit) {
                         InfoItem("School name and address")
                         InfoItem("Parent/guardian contact details")
                         InfoItem("Medical information")
-                        InfoItem("R500 registration fee")
                     }
                 }
 
@@ -236,7 +233,6 @@ fun RegistrationRequiredScreen(onRegisterChild: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     FeatureChip(icon = Icons.Filled.Chat, label = "Message")
-                    FeatureChip(icon = Icons.Filled.Payment, label = "Pay")
                     FeatureChip(icon = Icons.Filled.Description, label = "Documents")
                     FeatureChip(icon = Icons.Filled.Notifications, label = "Alerts")
                 }

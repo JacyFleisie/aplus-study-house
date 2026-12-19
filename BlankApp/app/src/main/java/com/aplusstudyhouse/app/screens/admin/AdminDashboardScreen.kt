@@ -36,6 +36,8 @@ fun AdminDashboardScreen(
     var showCrashLogs by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showAttendance by remember { mutableStateOf(false) }
+    // Waiting parents has its own top bar; hide the Settings bar while it is open.
+    var hideTopBarForSettingsSubpage by remember { mutableStateOf(false) }
 
     if (showAttendance) {
         AttendanceScreen(onBackClick = { showAttendance = false })
@@ -55,30 +57,32 @@ fun AdminDashboardScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text =
-                            when (selectedTab) {
-                                AdminTab.HOME -> "Admin Dashboard"
-                                AdminTab.APPLICATIONS -> "Applications"
-                                AdminTab.STUDENTS -> "Students"
-                                AdminTab.MESSAGES -> "Messages"
-                                AdminTab.FINANCE -> "Finance"
-                                AdminTab.SETTINGS -> "Settings"
-                            },
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
-                actions = {
-                    // No inbox icon in top bar - messages are now a tab
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = Surface,
-                        titleContentColor = OnBackground
-                    )
-            )
+            if (!hideTopBarForSettingsSubpage) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text =
+                                when (selectedTab) {
+                                    AdminTab.HOME -> "Admin Dashboard"
+                                    AdminTab.APPLICATIONS -> "Applications"
+                                    AdminTab.STUDENTS -> "Students"
+                                    AdminTab.MESSAGES -> "Messages"
+                                    AdminTab.FINANCE -> "Finance"
+                                    AdminTab.SETTINGS -> "Settings"
+                                },
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                    },
+                    actions = {
+                        // No inbox icon in top bar - messages are now a tab
+                    },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = Surface,
+                            titleContentColor = OnBackground
+                        )
+                )
+            }
         },
         bottomBar = {
             NavigationBar(
@@ -129,7 +133,8 @@ fun AdminDashboardScreen(
                     AdminSettingsTab(
                         onLogout = onLogout,
                         onNavigateToCrashLogs = { showCrashLogs = true },
-                        onNavigateToAbout = { showAbout = true }
+                        onNavigateToAbout = { showAbout = true },
+                        onWaitingParentsChanged = { hideTopBarForSettingsSubpage = it }
                     )
             }
         }

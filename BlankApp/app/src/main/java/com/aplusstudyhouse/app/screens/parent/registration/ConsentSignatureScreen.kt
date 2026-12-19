@@ -67,7 +67,7 @@ fun ConsentSignatureScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "Step 7 of 9 — Consent & Signature",
+                "Step 7 of 8 — Consent & Signature",
                 style = MaterialTheme.typography.bodySmall,
                 color = OnSurfaceVariant
             )
@@ -243,7 +243,7 @@ fun ConsentSignatureScreen(
                 enabled = canContinue
             ) {
                 Text(
-                    "Continue to Payment",
+                    "Continue to Submit",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )

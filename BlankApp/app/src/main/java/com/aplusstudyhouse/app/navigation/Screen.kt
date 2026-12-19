@@ -19,6 +19,10 @@ sealed class Screen(val route: String) {
 
     data object Waiting : Screen("waiting")
 
+    data object OnboardingEntry : Screen("onboarding_entry")
+
+    data object SignupPath : Screen("signup_path")
+
     // ============================================
     // PARENT ROUTES (Require parent role)
     // ============================================
@@ -42,8 +46,6 @@ sealed class Screen(val route: String) {
     data object RegistrationParentDetails : Screen("registration_parent_details")
 
     data object RegistrationConsent : Screen("registration_consent")
-
-    data object RegistrationPayment : Screen("registration_payment")
 
     data object RegistrationSubmit : Screen("registration_submit")
 

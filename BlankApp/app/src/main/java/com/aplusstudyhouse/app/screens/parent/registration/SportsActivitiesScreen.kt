@@ -65,7 +65,7 @@ fun SportsActivitiesScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "Step 3 of 9 — Sports Participation",
+                "Step 3 of 8 — Sports Participation",
                 style = MaterialTheme.typography.bodySmall,
                 color = OnSurfaceVariant
             )

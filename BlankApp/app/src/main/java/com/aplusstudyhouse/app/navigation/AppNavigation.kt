@@ -2,7 +2,12 @@ package com.aplusstudyhouse.app.navigation
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -22,6 +27,7 @@ import com.aplusstudyhouse.app.screens.admin.*
 import com.aplusstudyhouse.app.screens.auth.*
 import com.aplusstudyhouse.app.screens.parent.*
 import com.aplusstudyhouse.app.screens.parent.registration.*
+import com.aplusstudyhouse.app.ui.theme.Primary
 import kotlinx.coroutines.launch
 
 @Composable
@@ -87,7 +93,11 @@ fun AppNavigation(
                             com.aplusstudyhouse.app.data.UserRole.PARENT -> {
                                 val target =
                                     if (user.accountStatus == "waiting") {
-                                        Screen.Waiting.route
+                                        if (user.signupPath == null) {
+                                            Screen.OnboardingEntry.route
+                                        } else {
+                                            Screen.Waiting.route
+                                        }
                                     } else {
                                         Screen.ParentDashboard.route
                                     }
@@ -121,8 +131,14 @@ fun AppNavigation(
                 onLoginClick = { _, _, role ->
                     when (role) {
                         UserRole.PARENT -> {
-                            val waiting = AuthRepository.getCurrentUser()?.accountStatus == "waiting"
-                            navController.navigate(if (waiting) Screen.Waiting.route else Screen.ParentDashboard.route) {
+                            val user = AuthRepository.getCurrentUser()
+                            val target =
+                                if (user?.accountStatus == "waiting") {
+                                    if (user.signupPath == null) Screen.OnboardingEntry.route else Screen.Waiting.route
+                                } else {
+                                    Screen.ParentDashboard.route
+                                }
+                            navController.navigate(target) {
                                 popUpTo(Screen.Login.route) { inclusive = true }
                             }
                         }
@@ -143,13 +159,59 @@ fun AppNavigation(
             CreateAccountScreen(
                 onBackClick = { navController.popBackStack() },
                 onCreateAccountClick = { _, _, _, _ ->
-                    // New accounts wait for the school or PayFast to confirm payment.
-                    navController.navigate(Screen.Waiting.route) {
+                    // Fill in all registration forms first; the signup paths show
+                    // only after the registration submit step.
+                    navController.navigate(Screen.OnboardingEntry.route) {
                         popUpTo(Screen.Login.route) { inclusive = true }
                     }
                 },
                 onLoginClick = { navController.popBackStack() }
             )
+        }
+
+        // Onboarding entry: resume registration, or pick a signup path if the
+        // registration application was already submitted.
+        composable(Screen.OnboardingEntry.route) {
+            val user = AuthRepository.getCurrentUser()
+            LaunchedEffect(Unit) {
+                when {
+                    user == null ->
+                        navController.navigate(Screen.Login.route) { popUpTo(0) { inclusive = true } }
+                    user.role == UserRole.ADMIN ->
+                        navController.navigate(Screen.AdminDashboard.route) { popUpTo(0) { inclusive = true } }
+                    user.accountStatus == "waiting" && user.signupPath != null ->
+                        navController.navigate(Screen.Waiting.route) { popUpTo(0) { inclusive = true } }
+                    user.accountStatus == "waiting" -> {
+                        val apps = SupabaseRepository.getParentApplications(user.id)
+                        val target = if (apps.isNotEmpty()) Screen.SignupPath.route else Screen.RegistrationStart.route
+                        navController.navigate(target) {
+                            popUpTo(Screen.OnboardingEntry.route) { inclusive = true }
+                        }
+                    }
+                    else ->
+                        navController.navigate(Screen.ParentDashboard.route) { popUpTo(0) { inclusive = true } }
+                }
+            }
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                CircularProgressIndicator(color = Primary)
+            }
+        }
+
+        // Signup path choice, shown only after registration submit.
+        composable(Screen.SignupPath.route) {
+            RequireSignupPath(navController = navController) {
+                SignupPathScreen(
+                    onPathChosen = {
+                        navController.navigate(Screen.Waiting.route) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    },
+                    onLogout = {
+                        AuthRepository.signOut(ctx)
+                        navController.navigate(Screen.Login.route) { popUpTo(0) { inclusive = true } }
+                    }
+                )
+            }
         }
 
         // Waiting for payment confirmation
@@ -218,7 +280,7 @@ fun AppNavigation(
 
         // Registration Flow
         composable(Screen.RegistrationStart.route) {
-            RequireParent(navController = navController) {
+            RequireParent(navController = navController, allowSignupOnboarding = true) {
                 val ctx = LocalContext.current
                 val scope = rememberCoroutineScope()
                 var savedDraft by remember { mutableStateOf<RegistrationDraft?>(null) }
@@ -279,7 +341,7 @@ fun AppNavigation(
 
         // Pre-registration acknowledgement (meals, hours, stationery, projects)
         composable(Screen.RegistrationInfoAck.route) {
-            RequireParent(navController = navController) {
+            RequireParent(navController = navController, allowSignupOnboarding = true) {
                 RegistrationInfoAckScreen(
                     onBackClick = { navController.popBackStack() },
                     onExitFlow = {
@@ -296,7 +358,7 @@ fun AppNavigation(
         }
 
         composable(Screen.RegistrationStudentDetails.route) {
-            RequireParent(navController = navController) {
+            RequireParent(navController = navController, allowSignupOnboarding = true) {
                 StudentDetailsScreen(
                     onBackClick = { navController.popBackStack() },
                     onExitFlow = {
@@ -333,7 +395,7 @@ fun AppNavigation(
         }
 
         composable(Screen.RegistrationSportsActivities.route) {
-            RequireParent(navController = navController) {
+            RequireParent(navController = navController, allowSignupOnboarding = true) {
                 SportsActivitiesScreen(
                     onBackClick = { navController.popBackStack() },
                     onExitFlow = {
@@ -352,7 +414,7 @@ fun AppNavigation(
         }
 
         composable(Screen.RegistrationCollection.route) {
-            RequireParent(navController = navController) {
+            RequireParent(navController = navController, allowSignupOnboarding = true) {
                 CollectionTransportScreen(
                     onBackClick = { navController.popBackStack() },
                     onExitFlow = {
@@ -386,7 +448,7 @@ fun AppNavigation(
         }
 
         composable(Screen.RegistrationMedical.route) {
-            RequireParent(navController = navController) {
+            RequireParent(navController = navController, allowSignupOnboarding = true) {
                 MedicalInfoScreen(
                     onBackClick = { navController.popBackStack() },
                     onExitFlow = {
@@ -428,7 +490,7 @@ fun AppNavigation(
         }
 
         composable(Screen.RegistrationParentDetails.route) {
-            RequireParent(navController = navController) {
+            RequireParent(navController = navController, allowSignupOnboarding = true) {
                 ParentDetailsScreen(
                     onBackClick = { navController.popBackStack() },
                     onExitFlow = {
@@ -476,7 +538,7 @@ fun AppNavigation(
         }
 
         composable(Screen.RegistrationConsent.route) {
-            RequireParent(navController = navController) {
+            RequireParent(navController = navController, allowSignupOnboarding = true) {
                 ConsentSignatureScreen(
                     onBackClick = { navController.popBackStack() },
                     onExitFlow = {
@@ -490,35 +552,15 @@ fun AppNavigation(
                             this.parentSignature = parentSignature
                         }
                         saveDraft()
-                        navController.navigate(Screen.RegistrationPayment.route)
+                        navController.navigate(Screen.RegistrationSubmit.route)
                     },
                     draft = registrationDraft
                 )
             }
         }
 
-        composable(Screen.RegistrationPayment.route) {
-            RequireParent(navController = navController) {
-                RegistrationPaymentScreen(
-                    onBackClick = { navController.popBackStack() },
-                    onExitFlow = {
-                        navController.navigate(Screen.ParentDashboard.route) {
-                            popUpTo(Screen.RegistrationStart.route) { inclusive = true }
-                        }
-                    },
-                    onPaymentComplete = {
-                        // 'eft' covers PayFast online payments (card/EFT/instant EFT);
-                        // the DB check constraint only allows eft/cash/later.
-                        registrationDraft.paymentMethod = "eft"
-                    },
-                    onContinue = { navController.navigate(Screen.RegistrationSubmit.route) },
-                    registrationDraft = registrationDraft
-                )
-            }
-        }
-
         composable(Screen.RegistrationSubmit.route) {
-            RequireParent(navController = navController) {
+            RequireParent(navController = navController, allowSignupOnboarding = true) {
                 val scope = rememberCoroutineScope()
                 var submitSucceeded by remember { mutableStateOf<Boolean?>(null) }
                 RegistrationSubmitScreen(
@@ -571,7 +613,14 @@ fun AppNavigation(
                         }
                     },
                     onContinue = {
-                        navController.navigate(Screen.ParentDashboard.route) {
+                        val user = AuthRepository.getCurrentUser()
+                        val target =
+                            if (user?.accountStatus == "waiting" && user.signupPath == null) {
+                                Screen.SignupPath.route
+                            } else {
+                                Screen.ParentDashboard.route
+                            }
+                        navController.navigate(target) {
                             popUpTo(Screen.RegistrationStart.route) { inclusive = true }
                         }
                     },
